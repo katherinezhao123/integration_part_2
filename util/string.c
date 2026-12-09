@@ -74,15 +74,16 @@ int strncmp(const char *s1, const char *s2, long n) {
         }
     }
 
-    size_t s1_length = strlen(s1);
-    size_t s2_length = strlen(s2);
-
-    // walk down both strings and find the first mismatch
-    for (size_t i = 0; i < s1_length && i < s2_length && i < n; ++i) {
-        if (s1[i] > s2[i]) {
-            return 1;
-        } else if (s1[i] < s2[i]) {
-            return -1;
+    // walk down both strings and find the first mismatch. the '\0' at the
+    // end of the shorter string counts as a mismatch, so "." != ".."
+    for (long i = 0; i < n; ++i) {
+        unsigned char c1 = (unsigned char) s1[i];
+        unsigned char c2 = (unsigned char) s2[i];
+        if (c1 != c2) {
+            return c1 > c2 ? 1 : -1;
+        }
+        if (c1 == '\0') {
+            return 0;
         }
     }
     return 0;

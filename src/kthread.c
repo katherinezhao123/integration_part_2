@@ -1,4 +1,5 @@
 #include "kthread.h"
+#include "buddy_allocator.h"
 
 kthread_t *curthr;
 

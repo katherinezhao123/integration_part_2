@@ -3,14 +3,16 @@
 
 #include "kthread.h"
 #include "sched.h"
-
+#include "vnode.h"
 #include "slab_allocator.h"
-
+#include "buddy_allocator.h"
 #include "util/list.h"
 #include "util/ktypes.h"
 #include "util/spinlock.h"
 #include "util/string.h"
-
+#define SHELL_PATH "/shell"
+#define SHELL_MAIN_OFFSET 0x1405   
+kthread_func_t proc_shell_start(const char *path);
 #define PROC_MAX_COUNT 4096
 
 /* Process states */
@@ -118,5 +120,14 @@ void proc_kill(proc_t *proc, long status);
  * direct children of the idle process
  */
 void proc_kill_all(void);
+
+/*
+ * The shell binary on our disk, and where its main function is. The shell is
+ * built with -fno-pie -no-pie, so main's address is fixed. If you change the
+ * shell, `make shell` prints the new one (from objdump -d bin/shell).
+ */
+#define SHELL_PATH "/shell"
+#define SHELL_MAIN_ADDR 0x20001405UL
+
 
 #endif // __PROC_H__

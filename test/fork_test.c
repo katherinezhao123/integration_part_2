@@ -1,6 +1,7 @@
 #include "kthread.h"
 #include "proc.h"
 #include "sched.h"
+#include "buddy_allocator.h"
 //idk if we can include these for tests...
 #include <assert.h>
 #include <stdio.h>

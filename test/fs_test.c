@@ -103,6 +103,7 @@ int main(int argc, char **argv) {
     do_put("bin/in.bin", "/in.bin");
     do_get("/in.bin", "bin/out.bin");
     do_write("/test.txt", "hello");
+    do_put("bin/shell", "/shell");   // the shell binary, for init to run later
 
     svfs_init();           
 

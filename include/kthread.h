@@ -40,6 +40,8 @@ typedef struct kthread {
 
     list_link_t kt_plink;     // link on process's thread list, p_threads
     list_link_t kt_qlink;     // link on ktqueue if thread isn't running
+
+    unsigned long kt_recent_core; // core this thread last ran on
 } kthread_t;
 
 /*******************************

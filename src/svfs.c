@@ -6,11 +6,7 @@
 #include "sys/disk/disk.h"
 #include "buddy_allocator.h"
 #include "util/string.h"
-#include <stdio.h>’
-#define ZERO(p, n) do {                              \
-    char *_z = (char *)(p);                          \
-    for (long _i = 0; _i < (long)(n); _i++) _z[_i] = 0; \
-} while (0)
+#include <stdio.h>
 
 fs_ops_t svfs_fsops = { .fs_init = svfs_init,
                         .read_vnode = svfs_read_vnode};
@@ -260,7 +256,7 @@ long svfs_write(vnode_t *vn, long pos, const void *buf, long len) {
         write_disk_block(1 + node->inode.svi_number, b);
         node->dirtied_inode = 0;
     }
-    return 0;
+    return n;   // bytes written; mknod/mkdir and the tests compare against len
 }
 
 /*

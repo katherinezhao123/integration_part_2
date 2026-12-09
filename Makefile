@@ -85,21 +85,10 @@ SHELLFLAGS = -Og -g -Wall -fcommon -fno-pie -no-pie -fno-stack-protector \
              -z execstack -Wl,-Ttext-segment=$(SHELLBASE)
 SHELLSRCS = test/shell.c src/input.c src/exec.c util/string.c
 
-# build the shell, then record where its main ended up. this is the same
-# number `objdump -d bin/shell | grep '<main>:'` prints
 shell:
 	$(CC) $(SHELLFLAGS) $(INCLUDE) $(SHELLSRCS) -o bin/shell
-	nm bin/shell | awk '$$3 == "main" { print "#define SHELL_MAIN_ADDR 0x" $$1 "UL" }' > include/shell_addr.h
-	@cat include/shell_addr.h
-
-shell-addr: shell
-	objdump -d bin/shell | grep '<main>:'
-
-elfloader:
-	$(CC) $(FLAGS) $(LIBFLAGS) $(INCLUDE) src/elf_loader.c -o bin/elf_loader.o
-
-procshell: shell elfloader
-	$(CC) $(FLAGS) $(LIBFLAGS) $(INCLUDE) src/proc_shell.c -o bin/proc_shell.o
+	@echo "main is at (SHELL_MAIN_ADDR in proc.h):"
+	@objdump -d bin/shell | grep '<main>:'
 
 # ---- disk image ----
 empty-iso:
@@ -112,38 +101,35 @@ fs: fs-maker empty-iso
 	./bin/fs-maker sys/empty-fs.iso
 
 # ---- tests ----
-FSTESTOBJS = bin/mem.o bin/disk.o bin/spinlock.o bin/list.o bin/string.o \
-             bin/slab_allocator.o bin/buddy_allocator.o \
-             bin/mobj.o bin/vnode.o bin/svfs.o bin/namev.o
+OBJS = bin/mem.o bin/disk.o bin/context.o bin/spinlock.o bin/list.o bin/string.o \
+       bin/slab_allocator.o bin/buddy_allocator.o \
+       bin/mobj.o bin/vnode.o bin/svfs.o bin/namev.o \
+       bin/proc.o bin/kthread.o bin/sched.o
 
-PROCTESTOBJS = bin/mem.o bin/context.o bin/spinlock.o bin/list.o bin/string.o \
-               bin/slab_allocator.o bin/buddy_allocator.o \
-               bin/proc.o bin/kthread.o bin/sched.o
+FSOBJS_ONLY = bin/mem.o bin/disk.o bin/spinlock.o bin/list.o bin/string.o \
+              bin/slab_allocator.o bin/buddy_allocator.o \
+              bin/mobj.o bin/vnode.o bin/svfs.o bin/namev.o
 
 test: mem disk spinlock list string slaballocator buddyallocator mobj vnode svfs namev
-	$(CC) $(FLAGS) $(INCLUDE) $(FSTESTOBJS) test/fs_test.c -o bin/fs_test
+	$(CC) $(FLAGS) $(INCLUDE) $(FSOBJS_ONLY) test/fs_test.c -o bin/fs_test
 
-boot-test: mem context spinlock list string slaballocator buddyallocator proc kthread sched
-	$(CC) $(FLAGS) $(INCLUDE) $(PROCTESTOBJS) test/boot_test.c -o bin/boot_test
+# proc.c reads the shell from the file system, so proc tests link the fs too
+objs: $(ALL)
 
-fork-test: mem context spinlock list string slaballocator buddyallocator proc kthread sched
-	$(CC) $(FLAGS) $(INCLUDE) $(PROCTESTOBJS) test/fork_test.c -o bin/fork_test
+boot-test: objs
+	$(CC) $(FLAGS) $(INCLUDE) $(OBJS) test/boot_test.c -o bin/boot_test -ldl
 
-# writes a host binary onto the svfs disk
-install-shell: shell elfloader mem disk spinlock list string slaballocator buddyallocator mobj vnode svfs namev
-	$(CC) $(FLAGS) $(INCLUDE) $(FSTESTOBJS) bin/elf_loader.o test/install_shell.c -o bin/install_shell
+fork-test: objs
+	$(CC) $(FLAGS) $(INCLUDE) $(OBJS) test/fork_test.c -o bin/fork_test -ldl
 
-INITTESTOBJS = $(FSTESTOBJS) bin/context.o bin/proc.o bin/kthread.o bin/sched.o \
-               bin/elf_loader.o bin/proc_shell.o
-
-init-test: mem disk context spinlock list string slaballocator buddyallocator \
-           mobj vnode svfs namev proc kthread sched elfloader procshell
-	$(CC) $(FLAGS) $(INCLUDE) $(INITTESTOBJS) test/init_shell_test.c -o bin/init_test -ldl
+init-test: objs
+	$(CC) $(FLAGS) $(INCLUDE) $(OBJS) test/init_test.c -o bin/init_test -ldl
 
 tests: test boot-test fork-test init-test
 
 # ---- run ----
-run: test fs
+# fresh disk; fs_test also puts bin/shell on it at /shell
+run: shell test fs
 	echo "hello from the host" > bin/in.bin
 	./bin/fs_test
 
@@ -153,26 +139,19 @@ run-boot: boot-test
 run-fork: fork-test
 	./bin/fork_test
 
-# fresh disk with the shell on it at /shell
-load-shell: install-shell fs
-	./bin/install_shell bin/shell /shell
+# init runs the shell from disk; give it one command, then exit
+run-init: init-test run
+	printf '/bin/echo hello from the shell on disk\nexit\n' | ./bin/init_test
 
-# init runs the shell from disk; feed it a command and then exit
-SHELLINPUT = '/bin/echo hello from the shell on disk\nexit\n'
-run-init: init-test load-shell
-	printf $(SHELLINPUT) | ./bin/init_test
-
-run-all: run run-boot run-fork run-init
+run-all: run-boot run-fork run-init
 
 bin:
 	mkdir -p bin
 
 clean:
-	rm -f bin/* include/shell_addr.h
+	rm -f bin/*
 
 all: $(ALL) $(SYS)
 
-.PHONY: $(ALL) $(SYS) empty-iso fs test boot-test fork-test tests \
-        run run-boot run-fork run-all clean all \
-        shell shell-addr elfloader procshell install-shell init-test \
-        load-shell run-init
+.PHONY: $(ALL) $(SYS) empty-iso fs test boot-test fork-test init-test tests objs \
+        shell run run-boot run-fork run-init run-all clean all

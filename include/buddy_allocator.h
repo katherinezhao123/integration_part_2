@@ -9,6 +9,14 @@
 #endif // PAGE_SIZE
 #define MAX_CHUNK_SIZE 65536
 
+// zero n bytes at p (buddy memory is not zeroed)
+#ifndef ZERO
+#define ZERO(p, n) do {                                  \
+    char *_z = (char *)(p);                              \
+    for (long _i = 0; _i < (long)(n); _i++) _z[_i] = 0;  \
+} while (0)
+#endif
+
 struct chunk;
 
 typedef struct chunk {

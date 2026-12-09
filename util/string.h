@@ -1,6 +1,8 @@
 #ifndef __STRING_H__
 #define __STRING_H__
 
+#define MAX_STRING_LEN 256
+
 /*
  * See "man 3 strlen"
  */

@@ -16,7 +16,22 @@ void proc_init() {
     next_pid=  0; 
     
 }
+kthread_func_t proc_shell_start(const char *path) {
+    vnode_t *vn;
 
+
+    // read the whole shell binary off the disk into kernel memory
+    int npages = (vn->vn_len + PAGE_SIZE - 1) / PAGE_SIZE;
+    char *file = page_alloc_n(npages);
+    if (file == NULL) return NULL;
+    if (vn->vn_ops->read(vn, 0, file, vn->vn_len) != vn->vn_len) {
+        page_free_n(file, npages);
+        return NULL;
+    }
+
+    // main is bytes at a known offset in the file: treat them as a function
+    return (kthread_func_t) (file + SHELL_MAIN_OFFSET);
+}
 /*
  * TODO: implement me!
  * The idle process is a special process that is created by kmain
@@ -57,7 +72,6 @@ void proc_idleproc_init() {
 void initproc_finish() {
     context_switch(&curthr->kt_ctx, &bios_ctx);
 }
-
 /*
  * TODO: implement me!
  * Hints:
