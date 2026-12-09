@@ -5,6 +5,7 @@
 #include "svfs.h"
 #include "dirent.h"
 #include "slab_allocator.h"
+#include "buddy_allocator.h"
 #include "sys/mem/mem.h"
 #include "util/string.h"
 
@@ -55,7 +56,7 @@ static int do_write(const char *path, const char *text) {
     assert(root->vn_ops->mknod(root, name, strlen(name), &v) == 0);
     assert(v->vn_ops->write(v, 0, text, n) == n);
     printf("PASS: wrote %ld bytes to %s\n", n, path);
-    return 0;
+    return n;
 }
 
 //disk memory readable on next run 

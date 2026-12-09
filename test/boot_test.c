@@ -9,7 +9,7 @@ const int NUM_INITS = 6;
 typedef void (*init_func_t)();
 init_func_t init_funcs[] = {
     mem_init,
-    slab_init,
+    buddy_init,
     proc_init,
     kthread_init,
     sched_init,
@@ -50,9 +50,6 @@ int main(int argc, char **argv) {
    
     context_switch(&bios_ctx, &bootstrap_ctx); // saves this as the place where bios ctx will restore
 
-    kthread_t *init_thread = kthread_create(proc_initproc, initproc_run, 0, NULL);
-    assert(init_thread !=NULL);
-    
     // TODO: what do you expect when you get here? Add test cases here!
 
 

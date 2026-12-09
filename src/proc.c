@@ -14,7 +14,7 @@ void proc_init() {
     curproc = NULL; 
     proc_initproc = NULL;
     next_pid=  0; 
-    slab_allocator_init(&proc_allocator, sizeof(proc_t)); 
+    
 }
 
 /*
@@ -68,7 +68,9 @@ void initproc_finish() {
  */
 proc_t *proc_create(const char *name) {
   
-    proc_t *new_proc = slab_obj_alloc(proc_allocator); 
+    proc_t *new_proc = buddy_obj_alloc(sizeof(proc_t));
+    if (new_proc == NULL) return NULL;          
+    ZERO(new_proc, sizeof *new_proc);  
     // initialize everything with curproc as parent of new proc 
     new_proc->p_pid = next_pid;
     next_pid++;
@@ -111,7 +113,7 @@ void proc_destroy(proc_t *proc) {
     spinlock_lock(&proc_list_lock);
     list_remove_link(&proc_list, &proc->p_list_link);
     spinlock_unlock(&proc_list_lock);
-    slab_obj_free(proc_allocator, proc); //what should the second input be 
+    buddy_obj_free(sizeof(proc_t), proc);
 }
 
 /*

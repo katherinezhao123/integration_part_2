@@ -10,7 +10,7 @@ kthread_t *curthr;
 void kthread_init() {
 //structure, register, stck size  check the header file 
 // are we simply initalizing the thread subsystem attribute? if so, why do we need the stack size, structure register 
-    slab_allocator_init(&kthread_allocator, sizeof(*curthr)); // all you need here?
+    // slab_allocator_init(&kthread_allocator, sizeof(*curthr)); // all you need here?
 }
 
 
@@ -29,14 +29,17 @@ void kthread_init() {
 kthread_t *kthread_create(proc_t *proc, kthread_func_t func, long arg1,
                           void *arg2) {
     // not current thread
-    kthread_t *new_thread = slab_obj_alloc(kthread_allocator);               
-    if (new_thread == NULL) {
-        return NULL; 
-    } 
+    kthread_t *new_thread = buddy_obj_alloc(sizeof(kthread_t));
+    if (new_thread == NULL) return NULL;
+    ZERO(new_thread, sizeof *new_thread);  
    
     new_thread->kt_kstack =page_alloc_n(DEFAULT_STACK_SIZE_PAGES); 
+    if (new_thread->kt_kstack == NULL) {        
+        buddy_obj_free(sizeof(kthread_t), new_thread);
+    return NULL;
+}
     new_thread->kt_retval = 0; //some default value rn
-
+    new_thread->kt_recent_core = ~0UL;
     new_thread->kt_errno = 0; 
 
     //context__setup, we dont know the size of the stack
@@ -74,19 +77,19 @@ kthread_t *kthread_create(proc_t *proc, kthread_func_t func, long arg1,
  */
 kthread_t *kthread_clone(kthread_t *thread) {
     // setting the clone to curthr? or a separate thread we return and not curthr -- separate thread
-    kthread_t *new_thread = slab_obj_alloc(kthread_allocator);                       
-    if (new_thread == NULL) {
-        return NULL;
-    } 
+    kthread_t *new_thread = buddy_obj_alloc(sizeof(kthread_t));
+    if (new_thread == NULL) return NULL;
+    ZERO(new_thread, sizeof *new_thread);    
+    
     //new thread will have attributes of thread, like create
     new_thread->kt_kstack =page_alloc_n(DEFAULT_STACK_SIZE_PAGES); // default page number instead of 1
     // new_thread->kt_kstacksz = DEFAULT_STACK_SIZE_PAGES *PAGE_SIZE; where is this
-    if (new_thread->kt_kstack == NULL) {
-        slab_obj_free(kthread_allocator, new_thread);
-        return NULL;
+    if (new_thread->kt_kstack == NULL) {       
+        buddy_obj_free(sizeof(kthread_t), new_thread);
+    return NULL;
     }
     new_thread->kt_retval = thread->kt_retval;
-
+    new_thread->kt_recent_core = ~0UL;
     new_thread->kt_errno = thread->kt_errno; // additional field integer value; right now 0
 
     new_thread->kt_ctx = thread->kt_ctx; //should it be the same thing
@@ -124,7 +127,7 @@ void kthread_destroy(kthread_t *thread) {
     list_remove_link(&thread->kt_proc->p_threads, &thread->kt_plink);
     page_free_n(&thread->kt_kstack, DEFAULT_STACK_SIZE_PAGES);
     spinlock_unlock(&thread->kt_proc->p_threads_lock);
-    slab_obj_free(kthread_allocator, thread);
+    buddy_obj_free(sizeof(kthread_t), thread);
 
 }
 
