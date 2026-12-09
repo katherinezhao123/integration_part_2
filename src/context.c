@@ -22,7 +22,10 @@ void context_setup(context_t *c, context_func_t func, long arg1, void *arg2,
 
     // put initial arguments onto the stack and leave room for the return value
     // from context_thread_initial_func (which calls passed func)
-    c->c_rsp = kstack + kstacksz;
+    // the x86-64 ABI wants rsp % 16 == 8 on function entry (as if a call had
+    // just pushed a return address). the stack top is 16-byte aligned, so
+    // step down one slot or libc's SSE code (movaps) faults on our threads
+    c->c_rsp = (char *) kstack + kstacksz - sizeof(void *);
     c->c_rdx = arg2;
     c->c_rsi = arg1;
     c->c_rdi = func;

@@ -27,11 +27,16 @@ int do_shell() {
             }
         }
 
+        if (command == NULL) {
+            // stdin hit EOF before any input: nothing left to run
+            break;
+        }
+
         // clean the messy input string up
         const char *messy = command;
         command_length = handle_user_input(messy, command_length, &command);
 
-        if (strncmp(command, "exit", 4) == 1) {
+        if (strncmp(command, "exit", 4) == 0) { // strncmp returns 0 on a match
             // we have reached the end! exit out of the main loop
             break;
         }
